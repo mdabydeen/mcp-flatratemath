@@ -114,11 +114,18 @@ def send(msg):
     sys.stdout.buffer.flush()
 
 
+def whole_count(value, field):
+    count = int(value)
+    if count != value:
+        raise ValueError(f"{field} must be an integer")
+    return count
+
+
 def one_lane(name, lane):
     mode = str(lane["mode"]).lower()
     rate = float(lane["rate"])
-    months = int(lane.get("months", 1))
-    requests = int(lane.get("requests", 1))
+    months = whole_count(lane.get("months", 1), "months")
+    requests = whole_count(lane.get("requests", 1), "requests")
     if rate < 0:
         raise ValueError("rate must not be negative")
     if months < 1:
