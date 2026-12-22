@@ -87,11 +87,18 @@ TOOLS = [
 ]
 
 
+class ParseError(ValueError):
+    """A non-blank, non-framing line could not be parsed as JSON."""
+
+
 def read_message():
     """Read one JSON-RPC message: one JSON object per line (MCP stdio).
 
     Tolerates LSP-style Content-Length headers for hand testing but never
     requires them: a line that parses as JSON is the message.
+
+    Raises ParseError when a line cannot be parsed as JSON, so the caller
+    can answer with a -32700 Parse error and keep reading.
     """
     while True:
         line = sys.stdin.buffer.readline()
@@ -104,8 +111,8 @@ def read_message():
             continue
         try:
             return json.loads(stripped.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            continue
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ParseError(str(exc)) from exc
 
 
 def send(msg):
@@ -185,7 +192,12 @@ def handle(req):
 
 def main():
     while True:
-        req = read_message()
+        try:
+            req = read_message()
+        except ParseError:
+            send({"jsonrpc": "2.0", "id": None,
+                  "error": {"code": -32700, "message": "Parse error"}})
+            continue
         if req is None:
             return 0
         resp = handle(req)
